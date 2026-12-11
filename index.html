@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -31,6 +32,28 @@
     .rank { color:var(--gold); font-weight:900; width:40px; }
     footer { text-align:center; padding:20px; color:var(--muted); font-size:12px; }
     .loading { color:var(--muted); }
+
+    /* Section contact */
+    .contact-button {
+      display:block;
+      width:100%;
+      text-align:center;
+      text-decoration:none;
+      padding:15px;
+      border-radius:10px;
+      margin-top:13px;
+      font-size:15px;
+      font-weight:800;
+    }
+    .whatsapp { background:#168b50; color:white; }
+    .phone { background:var(--gold); color:#151515; }
+    .contact-number {
+      text-align:center;
+      color:var(--gold);
+      font-size:18px;
+      font-weight:800;
+      margin-top:16px;
+    }
   </style>
 </head>
 <body>
@@ -61,19 +84,31 @@
       <div id="rankingArea" class="loading">Chargement du classement…</div>
       <button id="refreshButton" type="button">Actualiser le classement</button>
     </section>
+
+    <section class="panel">
+      <h2>Besoin d'un code de vote ?</h2>
+      <p class="muted">Contacte-nous pour obtenir ton code personnel et participer au vote de BUYO MARACANA AWARDS.</p>
+
+      <a class="contact-button whatsapp"
+         href="https://wa.me/225749558415?text=Bonjour%2C%20je%20souhaite%20obtenir%20un%20code%20de%20vote%20pour%20BUYO%20MARACANA%20AWARDS."
+         target="_blank" rel="noopener noreferrer">
+        Obtenir mon code sur WhatsApp
+      </a>
+
+      <a class="contact-button phone" href="tel:+225749558415">
+        Appeler pour obtenir mon code
+      </a>
+
+      <div class="contact-number">+225 07 49 55 84 15</div>
+    </section>
+
     <footer>BUYO MARACANA AWARDS · Vote officiel</footer>
   </main>
 
   <!-- Bibliothèque officielle Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    /*
-      CONFIGURATION OBLIGATOIRE :
-      Remplace les deux valeurs ci-dessous par l'URL du projet Supabase
-      et sa clé publishable (sb_publishable_...).
-      N'utilise JAMAIS la clé service_role dans ce fichier.
-    */
-    const SUPABASE_URL = "https://wasavrncespxaakfreio.supabase.co";;
+    const SUPABASE_URL = "https://wasavrncespxaakfreio.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_0ppfZhYoXqDBzb1OSEIHig_Iuu1Gcp0";
 
     const voteForm = document.getElementById("voteForm");
