@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>BUYO MARACANA AWARDS</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b1220; --panel:#121d2e; --line:#26364d; --gold:#f4c542; --text:#f5f7fb; --muted:#aab7c8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial, sans-serif; background:linear-gradient(160deg,#111d30,#080d17); color:var(--text); min-height:100vh; }
+    header { padding:28px 16px 22px; text-align:center; background:#101827; border-bottom:1px solid var(--line); }
+    .brand { color:var(--gold); font-size:clamp(24px,6vw,38px); font-weight:900; letter-spacing:1px; }
+    header p { color:var(--muted); margin:9px 0 0; }
+    main { width:min(760px,100%); margin:0 auto; padding:20px 14px 42px; }
+    .panel { background:rgba(18,29,46,.96); border:1px solid var(--line); border-radius:16px; padding:18px; margin:16px 0; box-shadow:0 10px 30px #0003; }
+    h2 { margin:0 0 14px; font-size:20px; }
+    label { display:block; margin:13px 0 7px; color:var(--muted); font-size:14px; }
+    input, select, button { width:100%; border-radius:10px; padding:14px; font-size:16px; }
+    input, select { background:#0b1422; border:1px solid #354861; color:var(--text); }
+    button { border:0; background:var(--gold); color:#151515; font-weight:800; cursor:pointer; margin-top:16px; }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+    .message { margin-top:13px; padding:12px; border-radius:10px; display:none; line-height:1.4; }
+    .ok { display:block; background:#123b2c; color:#b9f5d8; border:1px solid #236b4c; }
+    .err { display:block; background:#421e26; color:#ffd0d6; border:1px solid #8d3545; }
+    .muted { color:var(--muted); font-size:13px; line-height:1.5; }
+    .ranking { width:100%; border-collapse:collapse; }
+    .ranking th,.ranking td { padding:12px 8px; border-bottom:1px solid var(--line); text-align:left; }
+    .ranking th { color:var(--gold); font-size:13px; }
+    .ranking td:last-child,.ranking th:last-child { text-align:right; }
+    .rank { color:var(--gold); font-weight:900; width:40px; }
+    footer { text-align:center; padding:20px; color:var(--muted); font-size:12px; }
+    .loading { color:var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">BUYO MARACANA AWARDS</div>
+    <p>Vote pour le meilleur joueur de Maracana de Buyo</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Voter</h2>
+      <p class="muted">Entre ton code personnel, choisis un joueur et valide ton vote. Chaque code ne peut être utilisé qu'une seule fois.</p>
+      <form id="voteForm">
+        <label for="voteCode">Code de vote</label>
+        <input id="voteCode" type="text" maxlength="40" autocomplete="off" placeholder="Entre ton code" required>
+        <label for="playerSelect">Joueur à soutenir</label>
+        <select id="playerSelect" required>
+          <option value="">Chargement des joueurs…</option>
+        </select>
+        <button id="voteButton" type="submit">Valider mon vote</button>
+        <div id="voteMessage" class="message" role="status"></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Classement des joueurs</h2>
+      <p class="muted">Le classement affiche le total des votes enregistrés.</p>
+      <div id="rankingArea" class="loading">Chargement du classement…</div>
+      <button id="refreshButton" type="button">Actualiser le classement</button>
+    </section>
+    <footer>BUYO MARACANA AWARDS · Vote officiel</footer>
+  </main>
+
+  <!-- Bibliothèque officielle Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    /*
+      CONFIGURATION OBLIGATOIRE :
+      Remplace les deux valeurs ci-dessous par l'URL du projet Supabase
+      et sa clé publishable (sb_publishable_...).
+      N'utilise JAMAIS la clé service_role dans ce fichier.
+    */
+    const SUPABASE_URL = "https://wasavrncespxaakfreio.supabase.co";;
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_0ppfZhYoXqDBzb1OSEIHig_Iuu1Gcp0";
+
+    const voteForm = document.getElementById("voteForm");
+    const voteCode = document.getElementById("voteCode");
+    const playerSelect = document.getElementById("playerSelect");
+    const voteButton = document.getElementById("voteButton");
+    const voteMessage = document.getElementById("voteMessage");
+    const rankingArea = document.getElementById("rankingArea");
+    const refreshButton = document.getElementById("refreshButton");
+
+    let supabaseClient = null;
+
+    function showMessage(text, type) {
+      voteMessage.textContent = text;
+      voteMessage.className = "message " + type;
+    }
+
+    function showConfigError() {
+      rankingArea.className = "message err";
+      rankingArea.textContent = "Configuration manquante : ajoute l'URL Supabase et la clé publishable dans index.html.";
+      playerSelect.innerHTML = '<option value="">Configuration Supabase nécessaire</option>';
+      voteButton.disabled = true;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, c => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      })[c]);
+    }
+
+    async function loadPlayers() {
+      const { data, error } = await supabaseClient
+        .from("players")
+        .select("id,name")
+        .order("name", { ascending: true });
+
+      if (error) throw error;
+      playerSelect.innerHTML = '<option value="">Choisir un joueur</option>';
+      (data || []).forEach(player => {
+        const option = document.createElement("option");
+        option.value = player.id;
+        option.textContent = player.name;
+        playerSelect.appendChild(option);
+      });
+    }
+
+    async function loadRanking() {
+      rankingArea.className = "loading";
+      rankingArea.textContent = "Chargement du classement…";
+      const { data, error } = await supabaseClient
+        .from("vote_results")
+        .select("id,name,total_votes")
+        .order("total_votes", { ascending: false });
+
+      if (error) {
+        rankingArea.className = "message err";
+        rankingArea.textContent = "Impossible de charger le classement : " + error.message;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        rankingArea.className = "muted";
+        rankingArea.textContent = "Aucun joueur enregistré pour le moment.";
+        return;
+      }
+
+      const rows = data.map((player, index) => `
+        <tr>
+          <td class="rank">${index + 1}</td>
+          <td>${escapeHtml(player.name)}</td>
+          <td>${Number(player.total_votes || 0)}</td>
+        </tr>`).join("");
+
+      rankingArea.className = "";
+      rankingArea.innerHTML = `
+        <table class="ranking">
+          <thead><tr><th>Rang</th><th>Joueur</th><th>Votes</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    async function startApp() {
+      if (!window.supabase || SUPABASE_URL.startsWith("COLLE_") ||
+          SUPABASE_PUBLISHABLE_KEY.startsWith("COLLE_")) {
+        showConfigError();
+        return;
+      }
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+      try {
+        await loadPlayers();
+        await loadRanking();
+      } catch (error) {
+        rankingArea.className = "message err";
+        rankingArea.textContent = "Erreur de connexion : " + error.message;
+        playerSelect.innerHTML = '<option value="">Erreur de chargement</option>';
+      }
+    }
+
+    voteForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!supabaseClient) return;
+      const code = voteCode.value.trim().toUpperCase();
+      const playerId = Number(playerSelect.value);
+
+      if (!code || !playerId) {
+        showMessage("Entre ton code et choisis un joueur.", "err");
+        return;
+      }
+
+      voteButton.disabled = true;
+      voteButton.textContent = "Enregistrement…";
+      voteMessage.className = "message";
+      try {
+        const { error } = await supabaseClient.rpc("cast_vote_with_code", {
+          p_code: code,
+          p_player_id: playerId
+        });
+        if (error) throw error;
+
+        showMessage("Vote enregistré avec succès. Merci pour ta participation !", "ok");
+        voteForm.reset();
+        await loadRanking();
+      } catch (error) {
+        showMessage("Vote non enregistré : " + (error.message || "code invalide ou déjà utilisé."), "err");
+      } finally {
+        voteButton.disabled = false;
+        voteButton.textContent = "Valider mon vote";
+      }
+    });
+
+    refreshButton.addEventListener("click", loadRanking);
+    startApp();
+  </script>
+</body>
+</html>
